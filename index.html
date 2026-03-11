@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Membrane Master: Interactive Lab</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #1a1a1a;
+            color: #ccc;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-wrapper {
+            position: relative;
+            width: 800px;
+            height: 500px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.6);
+            border: 4px solid #444;
+            background-color: #000;
+        }
+
+        canvas {
+            display: block;
+            background-color: #000;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* --- UI OVERLAYS --- */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 20px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #fff;
+            background: rgba(0, 0, 0, 0.5);
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        .labels {
+            display: flex;
+            justify-content: space-between;
+            position: absolute;
+            width: 100%;
+            top: 60px;
+            padding: 0 50px;
+            box-sizing: border-box;
+            opacity: 0.5;
+            font-size: 24px;
+            pointer-events: none;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+        }
+
+        /* --- START SCREEN --- */
+        #start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 10, 10, 0.96);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+            text-align: center;
+            z-index: 10;
+            padding: 20px;
+            box-sizing: border-box; 
+        }
+
+        /* --- GAME OVER SCREEN (Split Layout) --- */
+        #game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 10, 10, 0.98);
+            display: flex;
+            flex-direction: row; /* Side by Side */
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+            z-index: 10;
+            padding: 40px;
+            box-sizing: border-box;
+            gap: 40px;
+        }
+
+        /* Left Side: Result */
+        .result-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        /* Right Side: Leaderboard */
+        .leaderboard-panel {
+            flex: 1;
+            background: #222;
+            border: 1px solid #444;
+            border-radius: 8px;
+            padding: 15px;
+            height: 400px;
+            overflow-y: auto;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+        }
+
+        h1 { 
+            margin: 0 0 5px 0; 
+            color: #00ffff; 
+            font-family: 'Courier New', Courier, monospace; 
+            font-size: 36px;
+            text-shadow: 0 0 10px rgba(0,255,255,0.5);
+        }
+
+        h2 { font-size: 16px; color: #aaa; margin-top: 0; margin-bottom: 20px; font-weight: normal; }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            width: 90%;
+            max-width: 700px;
+            text-align: left;
+            margin-bottom: 20px;
+        }
+
+        .info-box {
+            background: #222;
+            border: 1px solid #444;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 14px;
+            line-height: 1.4;
+            color: #ddd;
+        }
+
+        .info-box h3 { color: #ff9900; margin: 0 0 8px 0; font-size: 16px; border-bottom: 1px solid #555; padding-bottom: 5px; }
+        .info-box ul { padding-left: 20px; margin: 0; }
+        .info-box li { margin-bottom: 5px; }
+
+        .key-highlight {
+            background-color: #444;
+            color: #fff;
+            padding: 1px 4px;
+            border-radius: 3px;
+            border: 1px solid #666;
+            font-family: monospace;
+            font-weight: bold;
+        }
+
+        /* --- ATTRIBUTION --- */
+        .attribution {
+            margin-top: auto;
+            font-size: 10px;
+            color: #666;
+            max-width: 700px;
+            line-height: 1.3;
+            border-top: 1px solid #333;
+            padding-top: 10px;
+        }
+        .attribution a { color: #888; }
+        .attribution a:hover { color: #ccc; }
+
+        button {
+            padding: 12px 30px;
+            font-size: 22px;
+            font-family: 'Courier New', Courier, monospace;
+            background: #ff9900;
+            color: #000;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+            font-weight: bold;
+            transition: transform 0.1s;
+            margin-top: 15px;
+            box-shadow: 0 0 10px rgba(255, 153, 0, 0.4);
+        }
+        button:hover { transform: scale(1.05); background: #ffaa33; }
+        button:active { transform: scale(0.95); }
+
+        .hidden { display: none !important; }
+
+        .science-box {
+            background: #333;
+            border: 1px solid #555;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            font-size: 14px;
+            color: #ddd;
+            line-height: 1.4;
+            width: 100%;
+        }
+        .science-box strong { color: #fff; }
+
+        /* Leaderboard Table */
+        .leaderboard-title {
+            color: #ff9900;
+            text-align: center;
+            font-family: 'Courier New', Courier, monospace;
+            border-bottom: 1px solid #444;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; color: #ccc; }
+        th { text-align: left; color: #888; padding-bottom: 5px; }
+        td { padding: 4px 0; border-bottom: 1px solid #333; }
+        .rank-col { width: 30px; color: #ff9900; font-weight: bold; }
+        .score-col { width: 50px; text-align: right; color: #fff; font-weight: bold; }
+        .date-col { text-align: right; font-size: 10px; color: #666; }
+
+    </style>
+</head>
+<body>
+
+    <div id="game-wrapper">
+        <canvas id="gameCanvas" width="800" height="500"></canvas>
+        
+        <!-- Background Labels -->
+        <div class="labels">
+            <span style="color: #ffaa00;">BEAKER<br><small>(Environment)</small></span>
+            <span style="color: #ffffff; text-align: right;">DIALYSIS BAG<br><small>(Cell Model)</small></span>
+        </div>
+
+        <!-- HUD -->
+        <div id="ui-layer">
+            <div class="header">
+                <span id="score-display">STARCH REMAINING: 8</span>
+                <span id="timer-display">TIME: 60</span>
+            </div>
+        </div>
+
+        <!-- START SCREEN -->
+        <div id="start-screen">
+            <h1>MEMBRANE MASTER</h1>
+            <h2>Lab 1.04: Diffusion and Osmosis</h2>
+            
+            <div class="info-grid">
+                <div class="info-box">
+                    <h3>MISSION</h3>
+                    <ul>
+                        <li><strong>Goal:</strong> Turn all White <strong>Starch</strong> molecules PURPLE.</li>
+                        <li><strong>How:</strong> Let Orange <strong>Iodine</strong> diffuse into the bag.</li>
+                        <li><strong>Fail Condition:</strong> If Starch leaks out into the beaker, you lose!</li>
+                    </ul>
+                </div>
+                <div class="info-box">
+                    <h3>CONTROLS</h3>
+                    <ul>
+                        <li>The membrane is normally <strong>CLOSED</strong>.</li>
+                        <li>Hold <span class="key-highlight">SPACEBAR</span> or <span class="key-highlight">CLICK</span> to <strong>OPEN</strong> the pores.</li>
+                        <li><strong>Strategy:</strong> Open for small molecules. Close fast for big ones!</li>
+                    </ul>
+                </div>
+            </div>
+
+            <button onclick="startGame()">START LAB</button>
+
+            <div class="attribution">
+                Content for this game was supplied by 
+                <a href="https://bio.libretexts.org/Courses/Harrisburg_Area_Community_College/BIOL_101%3A_General_Biology_l_-_Laboratory_Manual/01%3A_Labs/1.04%3A_Diffusion_and_Osmosis" target="_blank">1.4: Diffusion and Osmosis</a> 
+                shared under a 
+                <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank">CC BY 4.0</a> 
+                license and was authored, remixed, and/or curated by Brad Basehore, Michelle A. Bucks, & Christine M. Mummert via source content that was edited to the style and standards of the LibreTexts platform.
+            </div>
+        </div>
+
+        <!-- GAME OVER / WIN SCREEN -->
+        <div id="game-over-screen" class="hidden">
+            <!-- Left: Result -->
+            <div class="result-panel">
+                <h1 id="end-title">GAME OVER</h1>
+                <div id="science-explanation" class="science-box"></div>
+                <p id="end-score" style="color: #fff; font-weight: bold; font-size: 18px;"></p>
+                <button onclick="resetGame()">TRY AGAIN</button>
+            </div>
+
+            <!-- Right: Leaderboard -->
+            <div class="leaderboard-panel">
+                <div class="leaderboard-title">TOP 10 LAB RECORDS</div>
+                <table id="leaderboard-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th style="text-align:right">Sec Left</th>
+                            <th style="text-align:right">Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-body">
+                        <!-- Rows injected by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Game State
+    let animationId;
+    let lastTime = 0;
+    let gameRunning = false;
+    let timeLeft = 60;
+    let membraneOpen = false;
+    let particles = [];
+    
+    // Config
+    const WIDTH = 800;
+    const HEIGHT = 500;
+    const MEMBRANE_X = WIDTH / 2;
+    const IODINE_COUNT = 45;
+    const STARCH_COUNT = 8;
+    const IODINE_RADIUS = 5;
+    const STARCH_RADIUS = 20;
+    
+    // Elements
+    const scoreEl = document.getElementById('score-display');
+    const timeEl = document.getElementById('timer-display');
+    const startScreen = document.getElementById('start-screen');
+    const endScreen = document.getElementById('game-over-screen');
+    const endTitle = document.getElementById('end-title');
+    const scienceText = document.getElementById('science-explanation');
+    const endScore = document.getElementById('end-score');
+    const leaderboardBody = document.getElementById('leaderboard-body');
+
+    class Particle {
+        constructor(type) {
+            this.type = type; // 'iodine', 'starch', 'reacted'
+            
+            if (type === 'iodine') {
+                // Spawn on Left
+                this.x = Math.random() * (MEMBRANE_X - 50) + 20;
+                this.radius = IODINE_RADIUS;
+                this.color = '#ff9900';
+                this.vx = (Math.random() - 0.5) * 6;
+                this.vy = (Math.random() - 0.5) * 6;
+            } else {
+                // Spawn on Right
+                this.x = Math.random() * (WIDTH - MEMBRANE_X - 50) + MEMBRANE_X + 25;
+                this.radius = STARCH_RADIUS;
+                this.color = '#ffffff';
+                this.vx = (Math.random() - 0.5) * 3;
+                this.vy = (Math.random() - 0.5) * 3;
+            }
+            this.y = Math.random() * (HEIGHT - 40) + 20;
+        }
+
+        draw() {
+            ctx.beginPath();
+            if (this.type === 'starch' || this.type === 'reacted') {
+                const sides = 6;
+                ctx.moveTo(this.x + this.radius * Math.cos(0), this.y + this.radius * Math.sin(0));
+                for (let i = 1; i <= sides; i += 1) {
+                    ctx.lineTo(this.x + this.radius * Math.cos(i * 2 * Math.PI / sides), this.y + this.radius * Math.sin(i * 2 * Math.PI / sides));
+                }
+            } else {
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            }
+            ctx.fillStyle = this.color;
+            ctx.fill();
+            ctx.closePath();
+            
+            if(this.type === 'iodine') {
+                ctx.shadowBlur = 5;
+                ctx.shadowColor = '#ff9900';
+            } else {
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        update() {
+            this.x += this.vx;
+            this.y += this.vy;
+
+            // Wall Collisions
+            if (this.x - this.radius < 0 || this.x + this.radius > WIDTH) this.vx *= -1;
+            if (this.y - this.radius < 0 || this.y + this.radius > HEIGHT) this.vy *= -1;
+
+            // Membrane Collision Logic
+            let hitMembrane = false;
+            
+            if ((this.x < MEMBRANE_X && this.x + this.vx + this.radius >= MEMBRANE_X) || 
+                (this.x > MEMBRANE_X && this.x + this.vx - this.radius <= MEMBRANE_X)) {
+                hitMembrane = true;
+            }
+
+            if (hitMembrane) {
+                if (membraneOpen) {
+                    if (this.type === 'iodine') {
+                        // Pass
+                    } else {
+                        // Starch leak
+                        gameOver('leak');
+                    }
+                } else {
+                    this.vx *= -1; 
+                    if(this.x < MEMBRANE_X) this.x = MEMBRANE_X - this.radius - 1;
+                    else this.x = MEMBRANE_X + this.radius + 1;
+                }
+            }
+        }
+    }
+
+    function initParticles() {
+        particles = [];
+        for (let i = 0; i < IODINE_COUNT; i++) particles.push(new Particle('iodine'));
+        for (let i = 0; i < STARCH_COUNT; i++) particles.push(new Particle('starch'));
+    }
+
+    function checkReactions() {
+        const starchParticles = particles.filter(p => p.type === 'starch');
+        const iodineParticles = particles.filter(p => p.type === 'iodine' && p.x > MEMBRANE_X); 
+
+        iodineParticles.forEach(iodine => {
+            starchParticles.forEach(starch => {
+                const dx = iodine.x - starch.x;
+                const dy = iodine.y - starch.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+
+                if (dist < starch.radius + iodine.radius) {
+                    starch.type = 'reacted';
+                    starch.color = '#9933ff'; 
+                    const index = particles.indexOf(iodine);
+                    if (index > -1) particles.splice(index, 1);
+                }
+            });
+        });
+
+        const remaining = particles.filter(p => p.type === 'starch').length;
+        scoreEl.innerText = `STARCH REMAINING: ${remaining}`;
+
+        if (remaining === 0) {
+            gameOver('win');
+        }
+    }
+
+    function drawMembrane() {
+        ctx.shadowBlur = 0;
+        ctx.lineWidth = 6;
+        if (membraneOpen) {
+            ctx.strokeStyle = '#444'; 
+            ctx.setLineDash([5, 15]); 
+        } else {
+            ctx.strokeStyle = '#00ffff'; 
+            ctx.setLineDash([]); 
+            ctx.shadowColor = '#00ffff';
+            ctx.shadowBlur = 15;
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(MEMBRANE_X, 0);
+        ctx.lineTo(MEMBRANE_X, HEIGHT);
+        ctx.stroke();
+        ctx.setLineDash([]); 
+    }
+
+    function gameLoop(timestamp) {
+        if (!gameRunning) return;
+        ctx.clearRect(0, 0, WIDTH, HEIGHT);
+
+        if (timestamp - lastTime >= 1000) {
+            timeLeft--;
+            timeEl.innerText = `TIME: ${timeLeft}`;
+            lastTime = timestamp;
+            if (timeLeft <= 0) {
+                gameOver('timeout');
+            }
+        }
+
+        drawMembrane();
+
+        particles.forEach(p => {
+            p.update();
+            p.draw();
+        });
+
+        checkReactions();
+        animationId = requestAnimationFrame(gameLoop);
+    }
+
+    function startGame() {
+        startScreen.classList.add('hidden');
+        endScreen.classList.add('hidden');
+        gameRunning = true;
+        timeLeft = 60;
+        scoreEl.innerText = `STARCH REMAINING: ${STARCH_COUNT}`;
+        timeEl.innerText = `TIME: 60`;
+        lastTime = performance.now();
+        initParticles();
+        gameLoop(performance.now());
+    }
+
+    // --- HIGH SCORE LOGIC ---
+    function updateLeaderboard(newScore = null) {
+        const STORAGE_KEY = 'membrane_master_scores';
+        let scores = [];
+
+        // Fetch existing
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if(raw) scores = JSON.parse(raw);
+        } catch(e) {
+            console.error("Local storage error", e);
+        }
+
+        // Add new score if valid WIN
+        if (newScore !== null) {
+            scores.push({
+                score: newScore,
+                date: new Date().toLocaleString()
+            });
+            
+            // Sort Descending (Higher Time Remaining = Better)
+            scores.sort((a, b) => b.score - a.score);
+            
+            // Keep Top 10
+            scores = scores.slice(0, 10);
+            
+            // Save
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
+        }
+
+        // Render to Table
+        leaderboardBody.innerHTML = '';
+        if(scores.length === 0) {
+            leaderboardBody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#555;">No records yet</td></tr>';
+            return;
+        }
+
+        scores.forEach((s, index) => {
+            const row = document.createElement('tr');
+            // Highlight if this is the score we just added (simple check match)
+            if(newScore !== null && s.score === newScore && index < 10) {
+                row.style.background = 'rgba(255, 153, 0, 0.2)';
+            }
+
+            row.innerHTML = `
+                <td class="rank-col">${index + 1}</td>
+                <td class="score-col">${s.score}s</td>
+                <td class="date-col">${s.date}</td>
+            `;
+            leaderboardBody.appendChild(row);
+        });
+    }
+
+    function gameOver(reason) {
+        gameRunning = false;
+        cancelAnimationFrame(animationId);
+        endScreen.classList.remove('hidden');
+        
+        let finalScore = null;
+
+        if (reason === 'win') {
+            endTitle.innerText = "EQUILIBRIUM REACHED!";
+            endTitle.style.color = "#00ff00";
+            scienceText.innerHTML = `
+                <strong>YOU WIN!</strong><br><br>
+                You demonstrated <em>Selective Permeability</em>. Small Iodine molecules diffused in, but large Starch stayed inside.
+            `;
+            endScore.innerText = `SCORE (Time Left): ${timeLeft}`;
+            finalScore = timeLeft; // Only record score on win
+        
+        } else if (reason === 'leak') {
+            endTitle.innerText = "MEMBRANE RUPTURED!";
+            endTitle.style.color = "#ff0000";
+            scienceText.innerHTML = `
+                <strong>FAILED:</strong> You left the pores open while Starch hit the membrane.<br><br>
+                Real dialysis pores are too small for Starch. You broke the integrity.
+            `;
+            endScore.innerText = "Score: 0 (Contaminated)";
+        
+        } else if (reason === 'timeout') {
+            endTitle.innerText = "TIME'S UP!";
+            endTitle.style.color = "#ffff00";
+            scienceText.innerHTML = `
+                <strong>INCOMPLETE:</strong> Diffusion takes time, but you ran out of it.<br><br>
+                Some Starch molecules never reacted.
+            `;
+            endScore.innerText = "Score: 0";
+        }
+
+        // Update the leaderboard (only passes a score if we won)
+        updateLeaderboard(finalScore);
+    }
+
+    function resetGame() {
+        startGame();
+    }
+
+    // Input Handling
+    const handleInputDown = (e) => {
+        if(e.type === 'touchstart') e.preventDefault();
+        if (e.code === 'Space' || e.type === 'mousedown' || e.type === 'touchstart') {
+            membraneOpen = true;
+        }
+    };
+
+    const handleInputUp = (e) => {
+        if(e.type === 'touchend') e.preventDefault();
+        if (e.code === 'Space' || e.type === 'mouseup' || e.type === 'touchend') {
+            membraneOpen = false;
+        }
+    };
+
+    window.addEventListener('keydown', handleInputDown);
+    window.addEventListener('keyup', handleInputUp);
+    
+    const wrapper = document.getElementById('game-wrapper');
+    wrapper.addEventListener('mousedown', handleInputDown);
+    wrapper.addEventListener('mouseup', handleInputUp);
+    wrapper.addEventListener('touchstart', handleInputDown, {passive: false});
+    wrapper.addEventListener('touchend', handleInputUp);
+
+</script>
+</body>
+</html>
